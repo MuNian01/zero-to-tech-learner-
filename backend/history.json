@@ -1,0 +1,44 @@
+[
+  {
+    "text": "今天的风很轻，适合把脑海里的想法慢慢写下来。",
+    "score": 1.0,
+    "label": "偏积极",
+    "pinyin": "jīn tiān de fēng hěn qīng ， shì hé bǎ nǎo hǎi lǐ de xiǎng fǎ màn màn xiě xià lái 。",
+    "created_at": "2026-12-17T10:15:32+00:00"
+  },
+  {
+    "text": "你好",
+    "score": 0.53,
+    "label": "中性",
+    "pinyin": "nǐ hǎo",
+    "created_at": "2026-12-17T10:15:37+00:00"
+  },
+  {
+    "text": "你今天过得好吗",
+    "score": 0.66,
+    "label": "偏积极",
+    "pinyin": "nǐ jīn tiān guò dé hǎo ma",
+    "created_at": "2026-12-17T10:17:37+00:00"
+  },
+  {
+    "text": "今天下雪了",
+    "score": 0.3,
+    "label": "偏消极",
+    "pinyin": "jīn tiān xià xuě le",
+    "created_at": "2026-12-17T10:19:24+00:00"
+  },
+  {
+    "text": "下的雪很大",
+    "score": 0.89,
+    "label": "偏积极",
+    "pinyin": "xià de xuě hěn dà",
+    "created_at": "2026-12-17T10:21:36+00:00"
+  },
+  {
+    "text": "夏天还有多久",
+    "score": 0.3,
+    "label": "偏消极",
+    "pinyin": "xià tiān hái yǒu duō jiǔ",
+    "created_at": "2026-12-17T10:22:17+00:00"
+  }
+]
