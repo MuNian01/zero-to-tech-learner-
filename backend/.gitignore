@@ -21,6 +21,7 @@ backend/.env
 venv/
 __pycache__/
 *.py[cod]
+*.db
 
 # ========== 1. 环境变量 / 密钥（重中之重） ==========
 .env
