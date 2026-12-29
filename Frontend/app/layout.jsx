@@ -14,6 +14,7 @@ import "../css/nav.css";
 import "../css/cards.css";
 import "../css/lab.css";
 import "../css/responsive.css";
+import Script from 'next/script';
 
 export const metadata = {
   title: "zero to tech",
@@ -33,3 +34,39 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
+
+
+
+
+const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-MR3D8N8T';
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="zh-CN">
+      <head>
+        {/* 1. 加载 GTM 主脚本，使用 afterInteractive 策略 */}
+        <Script
+          id="gtm-script"
+          strategy="afterInteractive"
+          src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
+        />
+      </head>
+      <body>
+        {/* 2. 内联脚本，初始化 dataLayer 和 gtag 函数 */}
+        <Script
+          id="gtm-init"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('js', new Date());
+            `,
+          }}
+        />
+        {children}
+      </body>
+    </html>
+  );
+}
+
