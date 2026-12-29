@@ -16,6 +16,7 @@ import "../css/lab.css";
 import "../css/responsive.css";
 
 
+
 export const metadata = {
   title: "zero to tech",
   description: "个人主页 + 文字实验室",
@@ -24,6 +25,20 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="zh-CN">
+      <head>
+        {/* GTM / GA：放在根 layout 中，全站所有页面（含 /text-lab、404）都会加载 */}
+        <script
+          async
+          src="https://www.googletagmanager.com/gtm.js?id=GTM-MR3D8N8T"
+        />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`,
+          }}
+        />
+      </head>
       <body>
         <div className="app-shell">
           <div className="page-shell">
