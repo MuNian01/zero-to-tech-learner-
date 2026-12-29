@@ -14,7 +14,7 @@ import "../css/nav.css";
 import "../css/cards.css";
 import "../css/lab.css";
 import "../css/responsive.css";
-import { GoogleTagManager } from '@next/third-parties/google';
+
 
 export const metadata = {
   title: "zero to tech",
@@ -38,14 +38,3 @@ export default function RootLayout({ children }) {
 
 
 
-const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-MR3D8N8T';
-
-export default function RootLayout({ children }) {
-  return (
-    <html lang="zh-CN">
-      {/* GoogleTagManager 组件会自动处理 <head> 和 <body> 中的脚本位置 */}
-      <GoogleTagManager gtmId={GTM_ID} />
-      <body>{children}</body>
-    </html>
-  );
-}
