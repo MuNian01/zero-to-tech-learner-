@@ -83,3 +83,37 @@ jobs:
           rsync -avz --delete \
             -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes" \
             out/ "$server:zero-to-tech-learner-/out/"
+
+
+      - name: 在 Ubuntu 上更新后端
+        env:
+          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+        run: |
+          ssh "$server" bash -se -- "$GITHUB_SHA" <<'UBUNTU'
+            cd ~/zero-to-tech-learner-
+            pwd
+            commit=$1
+
+            git fetch origin main
+            if [ "$(git rev-parse FETCH_HEAD)" != "$commit" ]; then
+              echo "main 已有新的提交，请查看最新一次推送的发布结果"
+              exit 1
+            fi
+            test "$(git branch --show-current)" = main
+            git diff --quiet HEAD --
+            git merge --ff-only "$commit"
+            test "$(git rev-parse HEAD)" = "$commit"
+
+            # 防御：pip 真坏了才重建，正常情况下不会触发
+            if ! backend/.venv/bin/pip --version >/dev/null 2>&1; then
+              echo "backend/.venv 损坏，重建"
+              rm -rf backend/.venv
+              python3 -m venv backend/.venv
+              backend/.venv/bin/pip install --upgrade pip
+            fi
+
+            backend/.venv/bin/pip install -r backend/requirements.txt
+            sudo -n /usr/bin/systemctl restart zero-backend
+            curl -fsS --retry 10 --retry-connrefused --retry-delay 1 \
+              http://127.0.0.1:8000/api/profile -o /dev/null
+          UBUNTU
