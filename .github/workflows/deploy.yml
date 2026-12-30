@@ -12,7 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     defaults:
       run:
-        working-directory: Frontend    # 全局默认工作目录，所有 run 步骤都生效
+        working-directory: Frontend
+
     steps:
       - name: 取出这次提交的代码
         uses: actions/checkout@v6
@@ -20,7 +21,7 @@ jobs:
           persist-credentials: false
 
       - name: 确认目录结构
-        working-directory: .           # 这一步要用根目录来看整体结构
+        working-directory: ${{ github.workspace }}
         run: |
           ls -la
           ls -la Frontend
@@ -43,19 +44,42 @@ jobs:
           test -s out/index.html
           test -s out/text-lab.html
           ls -lh out/index.html out/text-lab.html
-      - name: 准备 SSH 连接
+
+      # ========= 以下替换原来手动 printf 写私钥的步骤 =========
+      - name: 把部署私钥加载到 ssh-agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: 配置 SSH 主机指纹与客户端选项
+        working-directory: ${{ github.workspace }}
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
-          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}   # 若留空会自动回退 ssh-keyscan
         run: |
           umask 077
           mkdir -p ~/.ssh
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
-          printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
-          printf '%s\n' 'BatchMode yes' 'StrictHostKeyChecking yes' > ~/.ssh/config
+
+          # 优先用 vars 里的主机指纹；格式应为 "ssh-ed25519 AAAA..."
+          if [ -n "$SSH_HOST_KEY" ]; then
+            printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          fi
+
+          cat > ~/.ssh/config <<'EOF'
+          Host *
+            BatchMode yes
+            StrictHostKeyChecking yes
+          EOF
+
+          chmod 600 ~/.ssh/known_hosts ~/.ssh/config
+      # =====================================================
 
       - name: 上传前端构建产物
         env:
           server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
-        run: rsync -avz --delete out/ "$server:zero-to-tech/out/"
+        run: |
+          rsync -avz --delete \
+            -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes" \
+            out/ "$server:zero-to-tech/out/"
