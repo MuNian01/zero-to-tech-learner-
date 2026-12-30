@@ -1,0 +1,4 @@
+
+# 部署产物与虚拟环境
+out/
+backend/.venv/
