@@ -1,5 +1,4 @@
 from pathlib import Path
-
 import psycopg
 from dotenv import dotenv_values
 from psycopg.rows import dict_row
@@ -57,7 +56,7 @@ def get_history(session_id, limit):
     conn = get_conn()
     cur = conn.cursor()
     rows = cur.execute(
-        "SELECT * FROM history WHERE session_id = %s ORDER BY created_at DESC LIMIT %s"
+        "SELECT * FROM history WHERE session_id = %s ORDER BY created_at DESC LIMIT %s",
         [session_id, limit],
     ).fetchall()
     conn.close()
