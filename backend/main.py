@@ -49,7 +49,7 @@ app.add_middleware(
 
 profile = {
     "heroTitle": "练习作品",
-    "heroSubtitle": "从零到全栈，做一个完整的练习项目,目前前端和后端都已完成，数据库使用 PostgreSQL16,实现ci/cd",
+    "heroSubtitle": "从零到全栈,做一个完整的练习项目,数据库使用PostgreSQL16,实现ci/cd",
     "featuredWork": {
         "kicker": "作品",
         "title": "文字实验室",
