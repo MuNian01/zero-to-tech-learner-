@@ -75,16 +75,6 @@ jobs:
 
           chmod 600 ~/.ssh/known_hosts ~/.ssh/config
       # =====================================================
-
-      - name: 上传前端构建产物
-        env:
-          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
-        run: |
-          rsync -avz --delete \
-            -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes" \
-            out/ "$server:zero-to-tech-learner-/out/"
-
-
       - name: 在 Ubuntu 上更新后端
         env:
           server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
@@ -117,3 +107,18 @@ jobs:
             curl -fsS --retry 10 --retry-connrefused --retry-delay 1 \
               http://127.0.0.1:8000/api/profile -o /dev/null
           UBUNTU
+
+
+
+
+
+      - name: 上传前端构建产物
+        env:
+          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+        run: |
+          rsync -avz --delete \
+            -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes" \
+            out/ "$server:zero-to-tech-learner-/out/"
+
+
+      
