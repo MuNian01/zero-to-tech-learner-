@@ -149,3 +149,17 @@ jobs:
           rsync -avz --delete \
             -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10" \
             out/ "$server:zero-to-tech-learner-/out/"
+
+      - name: 调试变量（定位完可删）
+        working-directory: ${{ github.workspace }}
+        env:
+          V_USER: ${{ vars.DEPLOY_USER }}
+          V_HOST: ${{ vars.DEPLOY_HOST }}
+          V_HOSTKEY_SET: ${{ vars.SSH_HOST_KEY != '' }}
+          V_KEY_SET: ${{ secrets.DEPLOY_KEY != '' }}
+        run: |
+          echo "DEPLOY_USER  = [$V_USER]"
+          echo "DEPLOY_HOST  = [$V_HOST]"
+          echo "SSH_HOST_KEY 已填 = $V_HOSTKEY_SET"
+          echo "DEPLOY_KEY   已填 = $V_KEY_SET"
+          echo "拼出来的 server = [$V_USER@$V_HOST]"
