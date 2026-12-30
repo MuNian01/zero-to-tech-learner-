@@ -10,16 +10,27 @@ permissions:
 jobs:
   publish:
     runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: Frontend    # 全局默认工作目录，所有 run 步骤都生效
     steps:
       - name: 取出这次提交的代码
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
+      - name: 确认目录结构
+        working-directory: .           # 这一步要用根目录来看整体结构
+        run: |
+          ls -la
+          ls -la Frontend
+
       - name: 准备 Node.js
         uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: Frontend/package-lock.json
 
       - name: 安装前端依赖
         run: npm ci
