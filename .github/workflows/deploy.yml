@@ -123,16 +123,35 @@ jobs:
             backend/.venv/bin/pip install \
               -r backend/requirements.txt
 
-            # 重启项目2独立后端
+            # 重启项目2后端
             sudo -n /usr/bin/systemctl restart zero-backend
 
-            # 检查后端健康状态
-            curl -fsS \
-              --retry 10 \
-              --retry-connrefused \
-              --retry-delay 1 \
-              http://127.0.0.1:8000/api/profile \
-              -o /dev/null
+            # 最多等待 30 秒，确认 API 真正可用
+            healthy=false
+
+            for i in $(seq 1 15); do
+                if curl --connect-timeout 2 \
+                    --max-time 5 \
+                    --fail --silent \
+                    http://127.0.0.1:8000/api/profile \
+                    -o /dev/null; then
+
+                    healthy=true
+                    echo "项目2后端 API 健康检查成功"
+                    break
+                fi
+
+                echo "后端尚未就绪，等待中 ($i/15)"
+                sleep 2
+            done
+
+            # 检查最终结果，失败就停止部署
+            if [ "$healthy" != "true" ]; then
+                echo "项目2后端健康检查失败，停止部署"
+                sudo -n /usr/bin/systemctl status zero-backend --no-pager -l
+                sudo -n /usr/bin/journalctl -u zero-backend -n 60 --no-pager
+                exit 1
+            fi
 
             echo "文字实验室后端更新成功"
 
