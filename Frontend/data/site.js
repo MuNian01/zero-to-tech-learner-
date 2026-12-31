@@ -7,7 +7,7 @@
 
 export const home = {
   heroTitle: "练习作品",
-  heroSubtitle: "从零到全栈,做一个完整的练习项目,测试",
+  heroSubtitle: "从零到全栈,做一个完整的练习项目,实现CI/CD",
   featuredWork: {
     kicker: "作品",
     title: "文字实验室",
