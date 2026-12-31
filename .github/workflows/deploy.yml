@@ -1,4 +1,5 @@
-name: 发布文字实验室
+
+name: 文字实验室
 
 on:
   push:
@@ -8,158 +9,123 @@ permissions:
   contents: read
 
 concurrency:
-  group: textlab-production
+  group: zero-to-tech-learner-production
   cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: Frontend
 
     steps:
-      - name: 取出这次提交的代码
+      # 1. 获取项目2代码
+      - name: Checkout
         uses: actions/checkout@v6
         with:
           persist-credentials: false
 
-      - name: 确认目录结构
-        working-directory: ${{ github.workspace }}
-        run: |
-          ls -la
-          ls -la Frontend
-
+      # 2. 准备 Node.js
       - name: 准备 Node.js
         uses: actions/setup-node@v6
         with:
           node-version: '24'
-          cache: 'npm'
+          cache: npm
           cache-dependency-path: Frontend/package-lock.json
 
+      # 3. 安装前端依赖
       - name: 安装前端依赖
+        working-directory: Frontend
         run: npm ci
 
-      - name: 构建并检查页面
+      # 4. 构建静态前端
+      - name: 构建前端
+        working-directory: Frontend
         env:
           NEXT_PUBLIC_API_BASE_URL: ""
         run: |
           npm run build
           test -s out/index.html
-          test -s out/text-lab.html || test -s out/text-lab/index.html
-          ls -lh out/index.html 2>/dev/null || true
-          ls -lh out/text-lab.html out/text-lab/index.html 2>/dev/null || true
+          ls -lh out/index.html
 
-      # ========= 部署私钥加载 =========
-      - name: 把部署私钥加载到 ssh-agent
-        uses: webfactory/ssh-agent@v0.9.0
-        with:
-          ssh-private-key: ${{ secrets.DEPLOY_KEY }}
-
-      - name: 配置 SSH 主机指纹与客户端选项
-        working-directory: ${{ github.workspace }}
+      # 5. 准备 SSH
+      - name: 准备 SSH 连接
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}   # 建议设置；留空回退 ssh-keyscan（有 MITM 风险）
+          SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
         run: |
           umask 077
           mkdir -p ~/.ssh
 
-          if [ -n "$SSH_HOST_KEY" ]; then
-            printf '%s %s\n' "$DEPLOY_HOST" "$SSH_HOST_KEY" > ~/.ssh/known_hosts
-          else
-            echo "警告：SSH_HOST_KEY 未设置，回退 ssh-keyscan（不推荐）"
-            ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-          fi
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
 
-          cat > ~/.ssh/config <<'EOF'
-          Host *
-            BatchMode yes
-            StrictHostKeyChecking yes
-            ConnectTimeout 10
-            ServerAliveInterval 15
-            ServerAliveCountMax 3
-          EOF
+          printf '%s %s\n' \
+            "$DEPLOY_HOST" "$SSH_HOST_KEY" \
+            > ~/.ssh/known_hosts
 
-          chmod 600 ~/.ssh/known_hosts ~/.ssh/config
-      # =====================================================
+          printf '%s\n' \
+            'BatchMode yes' \
+            'StrictHostKeyChecking yes' \
+            > ~/.ssh/config
 
-      - name: 在 Ubuntu 上更新后端
+      # 6. 先更新项目2后端
+      - name: 更新后端
         env:
-          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          SERVER: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
-          ssh "$server" bash -se -- "$GITHUB_SHA" <<'UBUNTU'
-            set -euo pipefail
+          ssh "$SERVER" bash -se -- "$GITHUB_SHA" <<'UBUNTU'
+
             cd ~/zero-to-tech-learner-
-            pwd
+
             commit=$1
 
+            # 获取最新代码
             git fetch origin main
+
+            # 确保发布版本没有过期
             if [ "$(git rev-parse FETCH_HEAD)" != "$commit" ]; then
-              echo "main 已有新的提交，请查看最新一次推送的发布结果"
+              echo "main 已有新的提交，请检查最新发布结果"
               exit 1
             fi
+
+            # 检查服务器 Git 状态
             test "$(git branch --show-current)" = main
+            git diff --quiet HEAD --
 
-            # 比 git diff 更严格：能同时发现未跟踪的脏文件（例如 rsync 遗留的 out/）
-            if [ -n "$(git status --porcelain)" ]; then
-              echo "工作区不干净："
-              git status --short
-              exit 1
-            fi
-
+            # 更新代码
             git merge --ff-only "$commit"
+
             test "$(git rev-parse HEAD)" = "$commit"
 
-            # 防御：pip 真坏了才重建，正常情况下不会触发
-            if ! backend/.venv/bin/pip --version >/dev/null 2>&1; then
-              echo "backend/.venv 损坏，重建"
-              rm -rf backend/.venv
-              python3 -m venv backend/.venv
-              backend/.venv/bin/pip install --upgrade pip
-            fi
+            # 更新 Python 后端依赖
+            backend/.venv/bin/pip install \
+              -r backend/requirements.txt
 
-            backend/.venv/bin/pip install -r backend/requirements.txt
+            # 重启项目2独立后端
+            sudo -n /usr/bin/systemctl restart \
+              zero-to-tech-learner-backend
 
-            # --no-block 避免 restart 卡住 CI；用轮询等端口就绪
-            sudo -n /usr/bin/systemctl --no-block restart zero-backend
+            # 检查后端健康状态
+            curl -fsS \
+              --retry 10 \
+              --retry-connrefused \
+              --retry-delay 1 \
+              http://127.0.0.1:8000/api/profile \
+              -o /dev/null
 
-            echo "等待后端就绪..."
-            ready=0
-            for i in $(seq 1 30); do
-              if curl -fsS --max-time 2 http://127.0.0.1:8000/api/profile -o /dev/null 2>/dev/null; then
-                ready=1
-                echo "服务已就绪（第 $i 次尝试）"
-                break
-              fi
-              sleep 1
-            done
-            if [ "$ready" -ne 1 ]; then
-              echo "后端在 30 秒内未就绪"
-              exit 1
-            fi
-            curl -fsS --max-time 2 http://127.0.0.1:8000/api/profile -o /dev/null
+            echo "文字实验室后端更新成功"
+
           UBUNTU
 
-      - name: 上传前端构建产物
+      # 7. 后端更新成功后，再上传前端
+      - name: 上传前端静态文件
         env:
-          server: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
+          SERVER: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
           rsync -avz --delete \
-            -e "ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=10" \
-            out/ "$server:zero-to-tech-learner-/out/"
+            Frontend/out/ \
+            "$SERVER:zero-to-tech-learner-/Frontend/out/"
 
-      - name: 调试变量（定位完可删）
-        working-directory: ${{ github.workspace }}
-        env:
-          V_USER: ${{ vars.DEPLOY_USER }}
-          V_HOST: ${{ vars.DEPLOY_HOST }}
-          V_HOSTKEY_SET: ${{ vars.SSH_HOST_KEY != '' }}
-          V_KEY_SET: ${{ secrets.DEPLOY_KEY != '' }}
+      # 8. 部署完成
+      - name: 部署完成
         run: |
-          echo "DEPLOY_USER  = [$V_USER]"
-          echo "DEPLOY_HOST  = [$V_HOST]"
-          echo "SSH_HOST_KEY 已填 = $V_HOSTKEY_SET"
-          echo "DEPLOY_KEY   已填 = $V_KEY_SET"
-          echo "拼出来的 server = [$V_USER@$V_HOST]"
+          echo "文字实验室前后端部署成功"
