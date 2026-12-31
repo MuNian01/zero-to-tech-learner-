@@ -1,5 +1,5 @@
 
-name: 文字实验室
+name: 文字实验室自动部署
 
 on:
   push:
@@ -46,33 +46,56 @@ jobs:
           test -s out/index.html
           ls -lh out/index.html
 
-      # 5. 准备 SSH
+      # 5. 准备 SSH 双私钥连接
       - name: 准备 SSH 连接
         env:
           DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
           SSH_HOST_KEY: ${{ vars.SSH_HOST_KEY }}
           DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_KEY2: ${{ secrets.DEPLOY_KEY2 }}
         run: |
+          set -eu
+
           umask 077
           mkdir -p ~/.ssh
 
+          # 写入第一把私钥
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
 
+          # 写入第二把私钥
+          printf '%s\n' "$DEPLOY_KEY2" > ~/.ssh/id_ed25519_2
+
+          chmod 600 ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519_2
+
+          # 配置服务器主机指纹
           printf '%s %s\n' \
             "$DEPLOY_HOST" "$SSH_HOST_KEY" \
             > ~/.ssh/known_hosts
 
-          printf '%s\n' \
-            'BatchMode yes' \
-            'StrictHostKeyChecking yes' \
-            > ~/.ssh/config
+          chmod 600 ~/.ssh/known_hosts
+
+          # 配置 SSH 按顺序尝试两把私钥
+          cat > ~/.ssh/config <<EOF
+          Host deploy-server
+              HostName $DEPLOY_HOST
+              User $DEPLOY_USER
+              Port 22
+              IdentityFile ~/.ssh/id_ed25519
+              IdentityFile ~/.ssh/id_ed25519_2
+              IdentitiesOnly yes
+              BatchMode yes
+              StrictHostKeyChecking yes
+              UserKnownHostsFile ~/.ssh/known_hosts
+          EOF
+
+          chmod 600 ~/.ssh/config
 
       # 6. 先更新项目2后端
       - name: 更新后端
-        env:
-          SERVER: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
-          ssh "$SERVER" bash -se -- "$GITHUB_SHA" <<'UBUNTU'
+          ssh deploy-server bash -se -- "$GITHUB_SHA" <<'UBUNTU'
 
             cd ~/zero-to-tech-learner-
 
@@ -118,12 +141,11 @@ jobs:
 
       # 7. 后端更新成功后，再上传前端
       - name: 上传前端静态文件
-        env:
-          SERVER: ${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}
         run: |
           rsync -avz --delete \
+            -e "ssh" \
             Frontend/out/ \
-            "$SERVER:zero-to-tech-learner-/Frontend/out/"
+            deploy-server:zero-to-tech-learner-/Frontend/out/
 
       # 8. 部署完成
       - name: 部署完成
