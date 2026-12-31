@@ -124,8 +124,7 @@ jobs:
               -r backend/requirements.txt
 
             # 重启项目2独立后端
-            sudo -n /usr/bin/systemctl restart \
-              zero-to-tech-learner-backend
+            sudo -n /usr/bin/systemctl restart zero-backend
 
             # 检查后端健康状态
             curl -fsS \
